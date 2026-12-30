@@ -1,0 +1,103 @@
+name: TeamToPhone Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "build-apk.bat"
+      - "android/**"
+      - ".github/workflows/teamtophone-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: teamtophone-android-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build, verify and publish TeamToPhone APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;34.0.0"
+
+      - name: Read application version
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          root = ET.parse("android/AndroidManifest.xml").getroot()
+          code = root.attrib["{http://schemas.android.com/apk/res/android}versionCode"]
+          name = root.attrib["{http://schemas.android.com/apk/res/android}versionName"]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"code={code}\\n")
+              output.write(f"name={name}\\n")
+          PY
+
+      - name: Compile all Java classes and package APK
+        shell: bash
+        env:
+          APP_VERSION_CODE: ${{ steps.version.outputs.code }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          PLAT="$ANDROID_HOME/platforms/android-35"
+          OUT="$RUNNER_TEMP/teamtophone-build"
+          mkdir -p "$OUT/classes" dist
+
+          echo "[1/6] aapt2 link"
+          "$BT/aapt2" link -o "$OUT/base.apk" --manifest android/AndroidManifest.xml -I "$PLAT/android.jar" --auto-add-overlay
+
+          echo "[2/6] javac"
+          javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$PLAT/android.jar" -d "$OUT/classes" android/src/com/dincer/teamtophone/MainActivity.java
+
+          echo "[3/6] d8 - include every generated class"
+          "$BT/d8" --release --min-api 21 --lib "$PLAT/android.jar" --output "$OUT" "$OUT/classes"
+
+          echo "[4/6] verify anonymous inner classes are in DEX"
+          python3 - "$OUT/classes.dex" <<'PY'
+          import pathlib, sys
+          dex = pathlib.Path(sys.argv[1]).read_bytes()
+          if b"MainActivity$1" not in dex:
+              raise SystemExit("classes.dex is missing MainActivity$1; refusing to publish APK")
+          print("MainActivity$1 found in classes.dex")
+          PY
+
+          echo "[5/6] package and align"
+          python3 android/pack_apk.py "$OUT/base.apk" "$OUT/classes.dex" "$OUT/unsigned.apk"
+          "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
+
+          echo "[6/6] sign and verify"
+          "$BT/apksigner" sign --ks android/keystore/teamtophone.jks --ks-pass pass:teamtophone --key-pass pass:teamtophone --ks-key-alias teamtophone --out "$OUT/TeamToPhone.apk" "$OUT/aligned.apk"
+          "$BT/apksigner" verify --verbose "$OUT/TeamToPhone.apk"
+          "$BT/aapt" dump badging "$OUT/TeamToPhone.apk" | grep -F "package: name='com.dincer.teamtophone' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
+          sha256sum "$OUT/TeamToPhone.apk"
+          echo "APK_PATH=$OUT/TeamToPhone.apk" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: TeamToPhone v${{ steps.version.outputs.name }}
+          target_commitish: main
+          make_latest: true
+          generate_release_notes: true
+          files: ${{ env.APK_PATH }}
+          fail_on_unmatched_files: true
