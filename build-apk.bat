@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 
 set "BT=%~dp0..\tools\bt\android-14"
@@ -25,7 +25,13 @@ javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "%PLAT%
 if errorlevel 1 exit /b 1
 
 echo [3/6] d8
-call "%BT%\d8.bat" --release --min-api 21 --lib "%PLAT%\android.jar" --output "%OUT%" "%OUT%\classes"
+set "CLASS_FILES="
+for /r "%OUT%\classes" %%F in (*.class) do set "CLASS_FILES=!CLASS_FILES! "%%F""
+if not defined CLASS_FILES (
+  echo No compiled Java class files were found.
+  exit /b 1
+)
+call "%BT%\d8.bat" --release --min-api 21 --lib "%PLAT%\android.jar" --output "%OUT%" !CLASS_FILES!
 if errorlevel 1 exit /b 1
 
 echo [4/6] pack
