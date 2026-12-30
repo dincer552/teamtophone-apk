@@ -1,0 +1,83 @@
+# TeamToPhone
+
+Bu bilgisayardaki **Microsoft Teams (yeni Teams)** sohbetlerini telefondan görmek için masaüstü ajanı + Android uygulaması.
+
+- **Masaüstü ajanı (`dist/TeamToPhone.exe`)**: Bu bilgisayardaki Teams önbelleğini (WebView2 IndexedDB) okur, yerel ağda küçük bir HTTP sunucusu açar ve mobil uyumlu bir web arayüzü sunar.
+- **Telefon uygulaması (`dist/TeamToPhone.apk`)**: Android WebView tabanlı küçük bir kabuktur. Sunucu adresi ve giriş anahtarı (token) girilir; sohbet listesi ve mesajlar gösterilir.
+
+Salt okunurdur: mesaj gönderilemez, Teams verisine yazılmaz. Veriler bilgisayardan dışarı (internete) çıkmaz; yalnızca aynı yerel ağdaki telefonun tarayıcısına/uygulamasına sunulur ve token ile korunur.
+
+## Kurulum
+
+### 1) Bilgisayar (Windows)
+
+1. `dist/TeamToPhone.exe` dosyasını çalıştırın. Ek bir kurulum gerekmez (.NET Framework 4.x Windows ile birlikte gelir).
+2. Microsoft Teams açık ve oturum açık olmalıdır (sohbetler önbelleğe geldikçe otomatik yenilenir; ajan 8 saniyede bir değişiklikleri kontrol eder).
+3. Pencere size şunları gösterir:
+   - **Adres**: örn. `http://10.90.33.118:5088`
+   - **Giriş anahtarı (token)**: örn. `uxafnyjk` (ilk çalıştırmada üretilir, `%LOCALAPPDATA%\TeamToPhone\config.ini` dosyasında saklanır)
+4. İlk çalıştırmada Windows güvenlik duvarı sorarsa **Özel ağlar** için izin verin.
+5. Dilerseniz "Tarayıcıda Aç" ile arayüzü bilgisayarın tarayıcısında da kullanabilirsiniz (`http://127.0.0.1:5088/?t=token`).
+
+### 2) Telefon (Android)
+
+1. `dist/TeamToPhone.apk` dosyasını telefona kopyalayıp kurun (bilinmeyen kaynaklardan yüklemeye izin verin).
+2. Uygulamayı açın, bilgisayar penceresindeki **Sunucu adresi** ve **Giriş anahtarı** alanlarını girin, **Bağlan**'a dokunun.
+3. Telefon bilgisayarla aynı Wi-Fi ağında olmalıdır.
+4. Sonradan sunucuyu değiştirmek için sohbet listesinin sağ üstündeki dişli simgesine dokunun.
+
+APK, build-tools r34 / platform android-35 ile derlenmiştir: minSdk 21 (Android 5.0+), targetSdk 34.
+
+## Ne görünür?
+
+- Sohbetteki metin mesajları (HTML biçimiyle: paragraf, tablo, bağlantı, liste, mention), dosya ekleri (SharePoint/OneDrive bağlantıları), resimler (yüklenemezse "Resim (açmak için dokun)" bağlantısı).
+- Sohbet listesi: kişi/grup adı, son mesaj önizlemesi, saat, mesaj sayısı; arama kutusu ile filtre.
+- Sohbet ekranında "Daha eski mesajlar" ile geçmişe doğru sayfalama; yeni mesajlar 4 saniyede bir otomatik gelir.
+- Toplantı sohbetleri (mesaj içerenler) ve kanal (Space) kayıtları.
+- Sistem/etkinlik kayıtları (arama, üye eklendi, konu değişti vb.) listelenmez.
+
+## Nasıl çalışır? (teknik)
+
+- Kaynak: `%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\WV2Profile_*\IndexedDB\https_teams.microsoft.com_0.indexeddb.leveldb` (LevelDB `.ldb` / `.log` dosyaları).
+- `LevelDb.cs`: saf C# LevelDB tablo/log okuyucu + Snappy açıcı.
+- `V8Deser.cs`: Blink SerializedScriptValue (v21) + V8 ValueSerializer (v15) çözücü.
+- `TeamsStore.cs`: kayıtları sohbet/mesaj/kullanıcı modeline dönüştürür (değişen dosyalar artımlı okunur).
+- `HttpServer.cs`: TcpListener üzerinde küçük HTTP sunucusu + JSON API + gömülü web arayüzü (`web/index.html`).
+- `Program.cs`: WinForms penceresi (adres, token, durum).
+
+### HTTP API
+
+Tüm uçlar `t=<token>` parametresi ister.
+
+| Uç | Açıklama |
+| --- | --- |
+| `GET /api/ping` | `{"ok":true,"app":"TeamToPhone","version":"1.0.0"}` (token gerekmez) |
+| `GET /api/state?t=...` | Kullanıcı adı, toplam mesaj ve sohbet listesi (başlık, son mesaj, saat, adet, üye sayısı) |
+| `GET /api/messages?t=...&chat=<id>&limit=60&before=<anahtar>` | Bir sohbetin son mesajları; `before` verilirse ondan önceki sayfa |
+| `GET /?t=...` | Mobil web arayüzü |
+
+## Derleme
+
+Depo kökünde iki klasör beklenir (depoya dahil edilmez, ~200 MB):
+
+- `..\tools\bt\android-14` → Android build-tools 34 (`aapt2.exe`, `d8.bat`, `zipalign.exe`, `apksigner.bat`)
+- `..\tools\plat\android-35` → Android platform 35 (`android.jar`)
+- Python 3 (sadece APK paketleme adımı için, `android\pack_apk.py`)
+
+```bat
+build-desktop.bat   :: .NET Framework csc.exe ile dist\TeamToPhone.exe
+build-apk.bat       :: aapt2 + javac + d8 + zipalign + apksigner -> dist\TeamToPhone.apk
+```
+
+İmzalama anahtarı: `android\keystore\teamtophone.jks` (alias `teamtophone`, parola `teamtophone`).
+
+## Sınırlamalar
+
+- Yalnızca bu bilgisayardaki Teams önbelleğinde bulunan sohbetler görünür (Teams'in senkronize ettiği son mesajlar). Teams kapalıysa önbellekteki son hâli gösterilir.
+- Teams resimleri kimlik doğrulaması isteyebilir; uygulama içinde görünmezse bağlantı olarak açılır.
+- Mesaj gönderme, silme, arama yapma yoktur (salt okunur).
+- Token, yerel ağda yetkisiz erişime karşı koruma içindir; güvendiğiniz ağlarda kullanın.
+
+## Sürüm Notları
+
+- **v1.0.0** — İlk sürüm: masaüstü ajanı (WinForms + HTTP API + web arayüzü), Android WebView uygulaması, Teams IndexedDB okuyucu.
