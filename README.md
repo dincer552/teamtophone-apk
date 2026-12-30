@@ -7,6 +7,10 @@ Bu bilgisayardaki **Microsoft Teams (yeni Teams)** sohbetlerini telefondan görm
 
 Salt okunurdur: mesaj gönderilemez, Teams verisine yazılmaz. Veriler bilgisayardan dışarı (internete) çıkmaz; yalnızca aynı yerel ağdaki telefonun tarayıcısına/uygulamasına sunulur ve token ile korunur.
 
+## Güvenlik notu
+
+Mevcut sürüm yerel ağda şifresiz HTTP kullanır ve giriş anahtarını URL parametresiyle gönderir. Yalnızca güvendiğiniz özel ağda deneyin. Şirket ağı veya internet üzerinden erişim için TLS ve güvenli kimlik doğrulama tamamlanmadan portu internete açmayın. Ayrı ağlar için relay mevcut sürümde yoktur. Host deposundaki [QODER_TASK.md](https://github.com/dincer552/teamstophone-host/blob/main/QODER_TASK.md) güvenli bağlantı denetimi planını içerir.
+
 ## Kurulum
 
 ### 1) Bilgisayar (Windows)
