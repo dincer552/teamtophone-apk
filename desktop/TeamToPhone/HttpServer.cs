@@ -13,7 +13,7 @@ namespace TeamToPhone
     /// <summary>Tiny HTTP/1.1 server on a raw TcpListener (no admin URL ACL needed).</summary>
     public class HttpServer
     {
-        public const string AppVersion = "1.0.0";
+        public const string AppVersion = "1.0.2";
 
         TeamsStore store;
         public readonly string Token;
@@ -155,12 +155,54 @@ namespace TeamToPhone
             return res;
         }
 
+        static readonly object logLock = new object();
+
+        public static string LogFilePath
+        {
+            get
+            {
+                return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TeamToPhone"), "access.log");
+            }
+        }
+
+        /// <summary>Appends one line to access.log so incoming phone requests can be diagnosed.</summary>
+        public static void LogAccess(string line)
+        {
+            try
+            {
+                lock (logLock)
+                {
+                    string p = LogFilePath;
+                    string dirName = Path.GetDirectoryName(p);
+                    if (!Directory.Exists(dirName)) Directory.CreateDirectory(dirName);
+                    FileInfo fi = new FileInfo(p);
+                    if (fi.Exists && fi.Length > 512 * 1024)
+                    {
+                        string old = p + ".old";
+                        try
+                        {
+                            if (File.Exists(old)) File.Delete(old);
+                            File.Move(p, old);
+                        }
+                        catch { }
+                    }
+                    File.AppendAllText(p, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + "\r\n", new UTF8Encoding(false));
+                }
+            }
+            catch { }
+        }
+
         void Handle(TcpClient client)
         {
+            string ip = "?";
+            string method = "-";
+            string path = "-";
+            int status = 0;
             try
             {
                 using (client)
                 {
+                    try { ip = ((IPEndPoint)client.Client.RemoteEndPoint).Address.ToString(); } catch { }
                     client.ReceiveTimeout = 5000;
                     client.SendTimeout = 10000;
                     NetworkStream ns = client.GetStream();
@@ -183,17 +225,18 @@ namespace TeamToPhone
                     int lineEnd = head.IndexOf("\r\n");
                     string requestLine = lineEnd > 0 ? head.Substring(0, lineEnd) : head;
                     string[] parts = requestLine.Split(' ');
-                    if (parts.Length < 2) { Send(ns, 400, "text/plain", "bad request"); return; }
-                    string method = parts[0];
+                    if (parts.Length < 2) { status = Send(ns, 400, "text/plain", "bad request"); return; }
+                    method = parts[0];
                     string target = parts[1];
-                    string path = target, query = "";
+                    string query = "";
                     int qi = target.IndexOf('?');
                     if (qi >= 0) { path = target.Substring(0, qi); query = target.Substring(qi + 1); }
+                    else { path = target; }
                     Dictionary<string, string> q = ParseQuery(query);
 
                     if (path == "/api/ping")
                     {
-                        Send(ns, 200, "application/json; charset=utf-8", "{\"ok\":true,\"app\":\"TeamToPhone\",\"version\":\"" + AppVersion + "\"}");
+                        status = Send(ns, 200, "application/json; charset=utf-8", "{\"ok\":true,\"app\":\"TeamToPhone\",\"version\":\"" + AppVersion + "\"}");
                         return;
                     }
 
@@ -202,13 +245,13 @@ namespace TeamToPhone
 
                     if (path == "/api/state")
                     {
-                        if (!hasToken) { Send(ns, 401, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"token\"}"); return; }
-                        Send(ns, 200, "application/json; charset=utf-8", BuildState());
+                        if (!hasToken) { status = Send(ns, 401, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"token\"}"); return; }
+                        status = Send(ns, 200, "application/json; charset=utf-8", BuildState());
                         return;
                     }
                     if (path == "/api/messages")
                     {
-                        if (!hasToken) { Send(ns, 401, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"token\"}"); return; }
+                        if (!hasToken) { status = Send(ns, 401, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"token\"}"); return; }
                         string chat, before, lim;
                         q.TryGetValue("chat", out chat);
                         q.TryGetValue("before", out before);
@@ -217,34 +260,38 @@ namespace TeamToPhone
                         int.TryParse(lim, out limit);
                         if (limit <= 0) limit = 60;
                         if (limit > 300) limit = 300;
-                        Send(ns, 200, "application/json; charset=utf-8", BuildMessages(chat, before, limit));
+                        status = Send(ns, 200, "application/json; charset=utf-8", BuildMessages(chat, before, limit));
                         return;
                     }
                     if (path == "/" || path == "/index.html")
                     {
                         if (!hasToken)
                         {
-                            Send(ns, 401, "text/html; charset=utf-8",
+                            status = Send(ns, 401, "text/html; charset=utf-8",
                                 "<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>TeamToPhone</title></head><body style=\"font-family:sans-serif;padding:24px\"><h3>TeamToPhone</h3><p>Eri\u015fim anahtar\u0131 (token) gerekli. Telefon uygulamas\u0131ndaki adresi kullan\u0131n.</p></body></html>");
                             return;
                         }
-                        Send(ns, 200, "text/html; charset=utf-8", webHtml);
+                        status = Send(ns, 200, "text/html; charset=utf-8", webHtml);
                         return;
                     }
                     if (path == "/favicon.ico")
                     {
-                        Send(ns, 204, "text/plain", "");
+                        status = Send(ns, 204, "text/plain", "");
                         return;
                     }
-                    Send(ns, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
+                    status = Send(ns, 404, "application/json; charset=utf-8", "{\"ok\":false,\"error\":\"not found\"}");
                 }
             }
             catch (Exception)
             {
             }
+            finally
+            {
+                LogAccess(ip + "  " + method + " " + path + " -> " + status);
+            }
         }
 
-        static void Send(NetworkStream ns, int status, string contentType, string body)
+        static int Send(NetworkStream ns, int status, string contentType, string body)
         {
             byte[] bodyBytes = Encoding.UTF8.GetBytes(body ?? "");
             string statusText = status == 200 ? "OK" : status == 204 ? "No Content" : status == 400 ? "Bad Request" : status == 401 ? "Unauthorized" : status == 404 ? "Not Found" : "Error";
@@ -258,6 +305,7 @@ namespace TeamToPhone
             ns.Write(headBytes, 0, headBytes.Length);
             if (bodyBytes.Length > 0) ns.Write(bodyBytes, 0, bodyBytes.Length);
             ns.Flush();
+            return status;
         }
 
         string BuildState()

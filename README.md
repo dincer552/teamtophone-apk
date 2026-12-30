@@ -16,7 +16,7 @@ Salt okunurdur: mesaj gönderilemez, Teams verisine yazılmaz. Veriler bilgisaya
 3. Pencere size şunları gösterir:
    - **Adres**: örn. `http://10.90.33.118:5088`
    - **Giriş anahtarı (token)**: örn. `uxafnyjk` (ilk çalıştırmada üretilir, `%LOCALAPPDATA%\TeamToPhone\config.ini` dosyasında saklanır)
-4. İlk çalıştırmada Windows güvenlik duvarı sorarsa **Özel ağlar** için izin verin.
+4. İlk çalıştırmada Windows güvenlik duvarı sorarsa **Özel ağlar** için izin verin. Soru görünmediyse veya telefon "Sunucuya bağlanılamadı" diyorsa `add-firewall-rule.bat` dosyasına sağ tıklayıp **Yönetici olarak çalıştır** ile gelen bağlantılara izin veren kuralı ekleyin. Ajan gelen istekleri `%LOCALAPPDATA%\TeamToPhone\access.log` dosyasına yazar; telefon bağlandığında orada telefonun IP'siyle satırlar görünür.
 5. Dilerseniz "Tarayıcıda Aç" ile arayüzü bilgisayarın tarayıcısında da kullanabilirsiniz (`http://127.0.0.1:5088/?t=token`).
 
 ### 2) Telefon (Android)
@@ -51,7 +51,7 @@ Tüm uçlar `t=<token>` parametresi ister.
 
 | Uç | Açıklama |
 | --- | --- |
-| `GET /api/ping` | `{"ok":true,"app":"TeamToPhone","version":"1.0.0"}` (token gerekmez) |
+| `GET /api/ping` | `{"ok":true,"app":"TeamToPhone","version":"1.0.2"}` (token gerekmez) |
 | `GET /api/state?t=...` | Kullanıcı adı, toplam mesaj ve sohbet listesi (başlık, son mesaj, saat, adet, üye sayısı) |
 | `GET /api/messages?t=...&chat=<id>&limit=60&before=<anahtar>` | Bir sohbetin son mesajları; `before` verilirse ondan önceki sayfa |
 | `GET /?t=...` | Mobil web arayüzü |
@@ -80,4 +80,6 @@ build-apk.bat       :: aapt2 + javac + d8 + zipalign + apksigner -> dist\TeamToP
 
 ## Sürüm Notları
 
+- **v1.0.2** — Masaüstü ajanı: gelen istekler `%LOCALAPPDATA%\TeamToPhone\access.log` dosyasına yazılır (telefon bağlantısı teşhisi için); Teams önbelleği değişmediğinde gereksiz yeniden derleme yapılmaz (bellek kullanımı düşer); `add-firewall-rule.bat` eklendi. Android uygulaması işlevsel olarak değişmedi (sürüm 1.0.2). APK, GitHub Actions ile derlenip sürüme eklenir.
+- **v1.0.1** — Android sürüm artışı; `build-apk.bat` tüm derlenen sınıfları D8'e verir; GitHub Actions APK derleme/yayın iş akışı eklendi.
 - **v1.0.0** — İlk sürüm: masaüstü ajanı (WinForms + HTTP API + web arayüzü), Android WebView uygulaması, Teams IndexedDB okuyucu.

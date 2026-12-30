@@ -184,9 +184,22 @@ namespace TeamToPhone
                         newCache[name] = recs;
                         newStamps[name] = stamp;
                     }
+                    bool changed = snapshot == null || snapshot.UpdatedAt == 0 || newStamps.Count != fileStamps.Count;
+                    if (!changed)
+                    {
+                        foreach (KeyValuePair<string, string> kv in newStamps)
+                        {
+                            string old;
+                            if (!fileStamps.TryGetValue(kv.Key, out old) || old != kv.Value) { changed = true; break; }
+                        }
+                    }
                     fileCache = newCache;
                     fileStamps = newStamps;
-                    snapshot = Build(names, newCache);
+                    if (changed)
+                    {
+                        snapshot = Build(names, newCache);
+                        GC.Collect();
+                    }
                     LastError = null;
                 }
             }
