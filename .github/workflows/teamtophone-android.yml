@@ -46,8 +46,8 @@ jobs:
           code = root.attrib["{http://schemas.android.com/apk/res/android}versionCode"]
           name = root.attrib["{http://schemas.android.com/apk/res/android}versionName"]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"code={code}\\n")
-              output.write(f"name={name}\\n")
+              print(f"code={code}", file=output)
+              print(f"name={name}", file=output)
           PY
 
       - name: Compile all Java classes and package APK
@@ -70,7 +70,12 @@ jobs:
           javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$PLAT/android.jar" -d "$OUT/classes" android/src/com/dincer/teamtophone/MainActivity.java
 
           echo "[3/6] d8 - include every generated class"
-          "$BT/d8" --release --min-api 21 --lib "$PLAT/android.jar" --output "$OUT" "$OUT/classes"
+          mapfile -d '' CLASS_FILES < <(find "$OUT/classes" -type f -name '*.class' -print0)
+          if [ "${#CLASS_FILES[@]}" -eq 0 ]; then
+            echo "No compiled Java class files were found." >&2
+            exit 1
+          fi
+          "$BT/d8" --release --min-api 21 --lib "$PLAT/android.jar" --output "$OUT" "${CLASS_FILES[@]}"
 
           echo "[4/6] verify anonymous inner classes are in DEX"
           python3 - "$OUT/classes.dex" <<'PY'
