@@ -25,7 +25,7 @@ javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "%PLAT%
 if errorlevel 1 exit /b 1
 
 echo [3/6] d8
-call "%BT%\d8.bat" --release --min-api 21 --lib "%PLAT%\android.jar" --output "%OUT%" "%OUT%\classes\com\dincer\teamtophone\MainActivity.class"
+call "%BT%\d8.bat" --release --min-api 21 --lib "%PLAT%\android.jar" --output "%OUT%" " %OUT%\classes"
 if errorlevel 1 exit /b 1
 
 echo [4/6] pack
