@@ -69,6 +69,8 @@ build-desktop.bat   :: .NET Framework csc.exe ile dist\TeamToPhone.exe
 build-apk.bat       :: aapt2 + javac + d8 + zipalign + apksigner -> dist\TeamToPhone.apk
 ```
 
+> Not: APK'nın güvenilir derlemesi GitHub Actions ile yapılır (`.github/workflows/teamtophone-android.yml`, Java 17); `main`'e android ile ilgili bir değişiklik gittiğinde APK derlenir ve `v<versionName>` sürümüne eklenir. Yerel `build-apk.bat` JDK 17/21 ile çalışır (JDK 25 ile d8 iç hatası verebilir). Masaüstü EXE'si `.github` iş akışına dahil değildir, `dist\TeamToPhone.exe` olarak derlenip sürüme elle eklenir.
+
 İmzalama anahtarı: `android\keystore\teamtophone.jks` (alias `teamtophone`, parola `teamtophone`).
 
 ## Sınırlamalar
