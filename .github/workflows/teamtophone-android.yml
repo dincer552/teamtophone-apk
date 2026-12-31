@@ -54,7 +54,7 @@ jobs:
           echo "UNSIGNED_APK=$APK" >> "$GITHUB_ENV"
       - name: Validate central signing service
         env:
-          APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 "${APK_SIGNING_SERVICE_URL%/}/health" -o "$RUNNER_TEMP/signer-health.json"
