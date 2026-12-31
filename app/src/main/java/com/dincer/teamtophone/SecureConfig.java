@@ -7,7 +7,6 @@ import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
-import java.security.SecureRandom;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -24,9 +23,13 @@ final class SecureConfig {
 
     synchronized void saveInvite(String invite) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        byte[] iv = new byte[12];
-        new SecureRandom().nextBytes(iv);
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), new GCMParameterSpec(128, iv));
+        // Android Keystore keys with randomizedEncryptionRequired=true must generate the IV.
+        // Supplying our own GCM IV causes: "Caller-provided IV not permitted".
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey());
+        byte[] iv = cipher.getIV();
+        if (iv == null || iv.length != 12) {
+            throw new SecurityException("Android Keystore did not provide a valid AES-GCM IV.");
+        }
         byte[] encrypted = cipher.doFinal(invite.getBytes(StandardCharsets.UTF_8));
         byte[] combined = new byte[iv.length + encrypted.length];
         System.arraycopy(iv, 0, combined, 0, iv.length);
