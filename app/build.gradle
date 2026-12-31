@@ -1,0 +1,28 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.dincer.teamtophone"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.dincer.teamtophone"
+        minSdk 26
+        targetSdk 35
+        versionCode 4
+        versionName "2.0.0"
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes {
+        debug { applicationIdSuffix ".debug"; versionNameSuffix "-debug" }
+        release {
+            minifyEnabled false
+            // Configure only after a new private signing key is stored outside this repository.
+        }
+    }
+    testOptions { unitTests.returnDefaultValues = true }
+}
+dependencies {
+    implementation "com.squareup.okhttp3:okhttp-android:5.5.1"
+    testImplementation "junit:junit:4.13.2"
+}
