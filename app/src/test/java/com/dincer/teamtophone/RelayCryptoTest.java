@@ -17,7 +17,7 @@ public class RelayCryptoTest {
         String secret = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
         String pairId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         String deviceId = "device-test-0001";
-        String clear = "{\\"type\\":\\"request\\",\\"operation\\":\\"state.get\\"}";
+        String clear = "{\"type\":\"request\",\"operation\":\"state.get\"}";
         JSONObject envelope = RelayCrypto.encryptEnvelope(clear, pairId, deviceId, secret);
         assertEquals(clear, RelayCrypto.decryptEnvelope(envelope, pairId, deviceId, secret));
         envelope.put("data", envelope.getString("data") + "A");
