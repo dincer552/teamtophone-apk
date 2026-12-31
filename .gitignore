@@ -1,4 +1,9 @@
 build/
+.gradle/
+local.properties
 *.idsig
 *.user
 *.log
+*.jks
+*.keystore
+app/build/
