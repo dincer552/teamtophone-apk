@@ -66,13 +66,15 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: TeamToPhone v2.0.0
+          tag_name: v2.0.6
+          name: TeamToPhone v2.0.6
           target_commitish: ${{ github.sha }}
           files: release/TeamToPhone.apk
           make_latest: true
           body: |
-            ## TeamToPhone v2.0.0
+            ## TeamToPhone v2.0.6
+
+Version-Code: 6
 
             - Android Relay v1 client with secure WSS connection.
             - TTP1 pairing invite support.
