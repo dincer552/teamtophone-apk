@@ -1,91 +1,51 @@
-# TeamToPhone
+# TeamToPhone Android
 
-Bu bilgisayardaki **Microsoft Teams (yeni Teams)** sohbetlerini telefondan görmek için masaüstü ajanı + Android uygulaması.
+Android client for the TeamToPhone Host + Google Cloud Relay architecture.
 
-- **Masaüstü ajanı (`dist/TeamToPhone.exe`)**: Bu bilgisayardaki Teams önbelleğini (WebView2 IndexedDB) okur, yerel ağda küçük bir HTTP sunucusu açar ve mobil uyumlu bir web arayüzü sunar.
-- **Telefon uygulaması (`dist/TeamToPhone.apk`)**: Android WebView tabanlı küçük bir kabuktur. Sunucu adresi ve giriş anahtarı (token) girilir; sohbet listesi ve mesajlar gösterilir.
+## Current architecture
 
-Salt okunurdur: mesaj gönderilemez, Teams verisine yazılmaz. Veriler bilgisayardan dışarı (internete) çıkmaz; yalnızca aynı yerel ağdaki telefonun tarayıcısına/uygulamasına sunulur ve token ile korunur.
+- Windows Host reads the Teams local cache in read-only mode.
+- Host connects outbound to the Google Cloud Relay over WSS at wss://35.208.151.239.nip.io/v1/host.
+- Android connects outbound to wss://35.208.151.239.nip.io/v1/device.
+- Relay stores Host credential hashes only and routes live sockets in memory.
+- Application data is encrypted end-to-end by the Host and Android with the shared TTP1 envelope (AES-256-CBC + HMAC-SHA256). The Relay cannot decrypt message content.
+- Android receives a TTP1 pairing invite from the Host. It does not receive the Host enrollment token.
 
-## Güvenlik notu
+Protocol source of truth: https://github.com/dincer552/teamstophone-host/blob/main/RELAY_PROTOCOL.md.
 
-Mevcut sürüm yerel ağda şifresiz HTTP kullanır ve giriş anahtarını URL parametresiyle gönderir. Yalnızca güvendiğiniz özel ağda deneyin. Şirket ağı veya internet üzerinden erişim için TLS ve güvenli kimlik doğrulama tamamlanmadan portu internete açmayın. Ayrı ağlar için relay mevcut sürümde yoktur. Host deposundaki [QODER_TASK.md](https://github.com/dincer552/teamstophone-host/blob/main/QODER_TASK.md) güvenli bağlantı denetimi planını içerir.
+## Pairing flow
 
-## Kurulum
+1. Register the Windows Host once with the Relay's one-time enrollment key.
+2. In the Host app, create a new phone pairing invite.
+3. Paste the complete TTP1|wss://...|hostId|pairId|pairSecret invite into this Android app.
+4. The app authenticates the device with an HMAC proof and verifies the Host's response proof.
+5. Requests and responses are encrypted before they pass through the Relay.
 
-### 1) Bilgisayar (Windows)
+The pairing invite is a secret. Share it only with the intended phone. Android stores it encrypted with an AES-GCM key held by Android Keystore. Device ID is randomly generated and retained locally.
 
-1. `dist/TeamToPhone.exe` dosyasını çalıştırın. Ek bir kurulum gerekmez (.NET Framework 4.x Windows ile birlikte gelir).
-2. Microsoft Teams açık ve oturum açık olmalıdır (sohbetler önbelleğe geldikçe otomatik yenilenir; ajan 8 saniyede bir değişiklikleri kontrol eder).
-3. Pencere size şunları gösterir:
-   - **Adres**: örn. `http://10.90.33.118:5088`
-   - **Giriş anahtarı (token)**: örn. `uxafnyjk` (ilk çalıştırmada üretilir, `%LOCALAPPDATA%\TeamToPhone\config.ini` dosyasında saklanır)
-4. İlk çalıştırmada Windows güvenlik duvarı sorarsa **Özel ağlar** için izin verin. Soru görünmediyse veya telefon "Sunucuya bağlanılamadı" diyorsa `add-firewall-rule.bat` dosyasına sağ tıklayıp **Yönetici olarak çalıştır** ile gelen bağlantılara izin veren kuralı ekleyin. Ajan gelen istekleri `%LOCALAPPDATA%\TeamToPhone\access.log` dosyasına yazar; telefon bağlandığında orada telefonun IP'siyle satırlar görünür.
-5. Dilerseniz "Tarayıcıda Aç" ile arayüzü bilgisayarın tarayıcısında da kullanabilirsiniz (`http://127.0.0.1:5088/?t=token`).
+## Android implementation
 
-### 2) Telefon (Android)
+- Native Java Android app (no WebView for remote content).
+- OkHttp WebSocket client with TLS certificate validation and reconnect backoff.
+- WSS only; cleartext HTTP is disabled in the manifest.
+- TTP1 HMAC device authentication, Host proof verification and AES-256-CBC + HMAC-SHA256 envelopes.
+- Android Keystore AES-GCM protection for the pairing invite.
+- Read-only state.get and messages.get operations.
 
-1. `dist/TeamToPhone.apk` dosyasını telefona kopyalayıp kurun (bilinmeyen kaynaklardan yüklemeye izin verin).
-2. Uygulamayı açın, bilgisayar penceresindeki **Sunucu adresi** ve **Giriş anahtarı** alanlarını girin, **Bağlan**'a dokunun.
-3. Telefon bilgisayarla aynı Wi-Fi ağında olmalıdır.
-4. Sonradan sunucuyu değiştirmek için sohbet listesinin sağ üstündeki dişli simgesine dokunun.
+## Build
 
-APK, build-tools r34 / platform android-35 ile derlenmiştir: minSdk 21 (Android 5.0+), targetSdk 34.
+Requirements: JDK 17, Android SDK Platform 36 and Build Tools 36.0.0, Gradle 9.6.0.
 
-## Ne görünür?
+Command: gradle --no-daemon testDebugUnitTest assembleDebug
 
-- Sohbetteki metin mesajları (HTML biçimiyle: paragraf, tablo, bağlantı, liste, mention), dosya ekleri (SharePoint/OneDrive bağlantıları), resimler (yüklenemezse "Resim (açmak için dokun)" bağlantısı).
-- Sohbet listesi: kişi/grup adı, son mesaj önizlemesi, saat, mesaj sayısı; arama kutusu ile filtre.
-- Sohbet ekranında "Daha eski mesajlar" ile geçmişe doğru sayfalama; yeni mesajlar 4 saniyede bir otomatik gelir.
-- Toplantı sohbetleri (mesaj içerenler) ve kanal (Space) kayıtları.
-- Sistem/etkinlik kayıtları (arama, üye eklendi, konu değişti vb.) listelenmez.
+Output: app/build/outputs/apk/debug/app-debug.apk
 
-## Nasıl çalışır? (teknik)
+GitHub Actions builds and unit-tests the debug APK and uploads it as TeamToPhone-Android-Relay-v2-debug. The workflow does not publish a release or use a signing key from the repository.
 
-- Kaynak: `%LOCALAPPDATA%\Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\WV2Profile_*\IndexedDB\https_teams.microsoft.com_0.indexeddb.leveldb` (LevelDB `.ldb` / `.log` dosyaları).
-- `LevelDb.cs`: saf C# LevelDB tablo/log okuyucu + Snappy açıcı.
-- `V8Deser.cs`: Blink SerializedScriptValue (v21) + V8 ValueSerializer (v15) çözücü.
-- `TeamsStore.cs`: kayıtları sohbet/mesaj/kullanıcı modeline dönüştürür (değişen dosyalar artımlı okunur).
-- `HttpServer.cs`: TcpListener üzerinde küçük HTTP sunucusu + JSON API + gömülü web arayüzü (`web/index.html`).
-- `Program.cs`: WinForms penceresi (adres, token, durum).
+## Signing
 
-### HTTP API
+The previous repository contained a public JKS signing key with a static password. That key must not be reused. It is excluded from the new build and ignored by Git. A production release signing key must be generated separately and stored only in a private secret store; until then, CI creates a debug-signed APK for testing. Debug-signed builds are not intended for public distribution and cannot update an APK signed with a different key.
 
-Tüm uçlar `t=<token>` parametresi ister.
+## Legacy files
 
-| Uç | Açıklama |
-| --- | --- |
-| `GET /api/ping` | `{"ok":true,"app":"TeamToPhone","version":"1.0.2"}` (token gerekmez) |
-| `GET /api/state?t=...` | Kullanıcı adı, toplam mesaj ve sohbet listesi (başlık, son mesaj, saat, adet, üye sayısı) |
-| `GET /api/messages?t=...&chat=<id>&limit=60&before=<anahtar>` | Bir sohbetin son mesajları; `before` verilirse ondan önceki sayfa |
-| `GET /?t=...` | Mobil web arayüzü |
-
-## Derleme
-
-Depo kökünde iki klasör beklenir (depoya dahil edilmez, ~200 MB):
-
-- `..\tools\bt\android-14` → Android build-tools 34 (`aapt2.exe`, `d8.bat`, `zipalign.exe`, `apksigner.bat`)
-- `..\tools\plat\android-35` → Android platform 35 (`android.jar`)
-- Python 3 (sadece APK paketleme adımı için, `android\pack_apk.py`)
-
-```bat
-build-desktop.bat   :: .NET Framework csc.exe ile dist\TeamToPhone.exe
-build-apk.bat       :: aapt2 + javac + d8 + zipalign + apksigner -> dist\TeamToPhone.apk
-```
-
-> Not: APK'nın güvenilir derlemesi GitHub Actions ile yapılır (`.github/workflows/teamtophone-android.yml`, Java 17); `main`'e android ile ilgili bir değişiklik gittiğinde APK derlenir ve `v<versionName>` sürümüne eklenir. Yerel `build-apk.bat` JDK 17/21 ile çalışır (JDK 25 ile d8 iç hatası verebilir). Masaüstü EXE'si `.github` iş akışına dahil değildir, `dist\TeamToPhone.exe` olarak derlenip sürüme elle eklenir.
-
-İmzalama anahtarı: `android\keystore\teamtophone.jks` (alias `teamtophone`, parola `teamtophone`).
-
-## Sınırlamalar
-
-- Yalnızca bu bilgisayardaki Teams önbelleğinde bulunan sohbetler görünür (Teams'in senkronize ettiği son mesajlar). Teams kapalıysa önbellekteki son hâli gösterilir.
-- Teams resimleri kimlik doğrulaması isteyebilir; uygulama içinde görünmezse bağlantı olarak açılır.
-- Mesaj gönderme, silme, arama yapma yoktur (salt okunur).
-- Token, yerel ağda yetkisiz erişime karşı koruma içindir; güvendiğiniz ağlarda kullanın.
-
-## Sürüm Notları
-
-- **v1.0.2** — Masaüstü ajanı: gelen istekler `%LOCALAPPDATA%\TeamToPhone\access.log` dosyasına yazılır (telefon bağlantısı teşhisi için); Teams önbelleği değişmediğinde gereksiz yeniden derleme yapılmaz (bellek kullanımı düşer); `add-firewall-rule.bat` eklendi. Android uygulaması işlevsel olarak değişmedi (sürüm 1.0.2). APK, GitHub Actions ile derlenip sürüme eklenir.
-- **v1.0.1** — Android sürüm artışı; `build-apk.bat` tüm derlenen sınıfları D8'e verir; GitHub Actions APK derleme/yayın iş akışı eklendi.
-- **v1.0.0** — İlk sürüm: masaüstü ajanı (WinForms + HTTP API + web arayüzü), Android WebView uygulaması, Teams IndexedDB okuyucu.
+The former hand-written android/ source and manual APK packer describe the old local HTTP/5088 design. They are not used by the new Gradle build. Do not use the old LAN APK with the new Relay Host.
