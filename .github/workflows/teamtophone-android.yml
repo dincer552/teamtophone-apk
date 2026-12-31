@@ -54,7 +54,7 @@ jobs:
           echo "UNSIGNED_APK=$APK" >> "$GITHUB_ENV"
       - name: Validate central signing service
         env:
-          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 "${APK_SIGNING_SERVICE_URL%/}/health" -o "$RUNNER_TEMP/signer-health.json"
@@ -63,7 +63,7 @@ jobs:
       - name: Obtain short-lived GitHub OIDC token
         id: oidc
         env:
-          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
         run: |
           set -euo pipefail
           RESPONSE="$(curl --fail --silent --show-error -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=socialworst-apk-signer")"
@@ -74,7 +74,7 @@ jobs:
       - name: Bootstrap dedicated TeamToPhone signing identity
         env:
           SIGNING_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
-          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
         run: |
           set -euo pipefail
           curl --fail-with-body --silent --show-error -X POST "${APK_SIGNING_SERVICE_URL%/}/v1/bootstrap" \
@@ -84,7 +84,7 @@ jobs:
       - name: Sign TeamToPhone APK with permanent central key
         env:
           SIGNING_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
-          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
         run: |
           set -euo pipefail
           curl --fail-with-body --silent --show-error -X POST "${APK_SIGNING_SERVICE_URL%/}/v1/sign" \
