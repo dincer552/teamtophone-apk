@@ -18,6 +18,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write
 concurrency:
   group: teamtophone-android-ci-${{ github.ref }}
   cancel-in-progress: true
@@ -44,21 +45,63 @@ jobs:
           packages: "platforms;android-37.0 build-tools;37.0.0"
       - name: Run unit tests and build APKs
         run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease
-      - name: Verify release APK
-        shell: bash
+      - name: Verify unsigned release APK
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release.apk"
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='8' versionName='2.0.8'"
-          sha256sum "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='9' versionName='2.0.9'"
+          echo "UNSIGNED_APK=$APK" >> "$GITHUB_ENV"
+      - name: Validate central signing service
+        env:
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 "${APK_SIGNING_SERVICE_URL%/}/health" -o "$RUNNER_TEMP/signer-health.json"
+          grep -q '"ok":true' "$RUNNER_TEMP/signer-health.json"
+          grep -q '"oidc":true' "$RUNNER_TEMP/signer-health.json"
+      - name: Obtain short-lived GitHub OIDC token
+        id: oidc
+        env:
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+        run: |
+          set -euo pipefail
+          RESPONSE="$(curl --fail --silent --show-error -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=socialworst-apk-signer")"
+          TOKEN="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])' <<< "$RESPONSE")"
+          test -n "$TOKEN"
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+      - name: Bootstrap dedicated TeamToPhone signing identity
+        env:
+          SIGNING_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error -X POST "${APK_SIGNING_SERVICE_URL%/}/v1/bootstrap" \
+            -H "Authorization: Bearer $SIGNING_OIDC_TOKEN" \
+            -F "key_id=teamtophone" \
+            -F "package_name=com.dincer.teamtophone"
+      - name: Sign TeamToPhone APK with permanent central key
+        env:
+          SIGNING_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          APK_SIGNING_SERVICE_URL: https://signer.dinceryuk.com
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error -X POST "${APK_SIGNING_SERVICE_URL%/}/v1/sign" \
+            -H "Authorization: Bearer $SIGNING_OIDC_TOKEN" \
+            -F "key_id=teamtophone" \
+            -F "apk=@$UNSIGNED_APK;type=application/vnd.android.package-archive" \
+            -o "$RUNNER_TEMP/TeamToPhone-signed.apk"
+          test -s "$RUNNER_TEMP/TeamToPhone-signed.apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$RUNNER_TEMP/TeamToPhone-signed.apk"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RUNNER_TEMP/TeamToPhone-signed.apk" | grep -F "package: name='com.dincer.teamtophone' versionCode='9' versionName='2.0.9'"
+          sha256sum "$RUNNER_TEMP/TeamToPhone-signed.apk"
           mkdir -p release
-          cp "$APK" release/TeamToPhone.apk
+          cp "$RUNNER_TEMP/TeamToPhone-signed.apk" release/TeamToPhone.apk
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TeamToPhone-2.0.8
+          name: TeamToPhone-2.0.9
           path: release/TeamToPhone.apk
           if-no-files-found: error
           retention-days: 30
@@ -66,14 +109,14 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.8
-          name: TeamToPhone v2.0.8
+          tag_name: v2.0.9
+          name: TeamToPhone v2.0.9
           target_commitish: ${{ github.sha }}
           files: release/TeamToPhone.apk
           make_latest: true
           body: |
-            ## TeamToPhone v2.0.8
-            Version-Code: 8
+            ## TeamToPhone v2.0.9
+            Version-Code: 9
 
             - Android Relay v1 client with secure WSS connection.
             - TTP1 pairing invite support.
@@ -81,4 +124,4 @@ jobs:
             - Reconnect handling and chat/message views.
             - Background encrypted Relay monitoring with Android notifications for new Teams messages.
 
-            Note: this CI release is signed with the temporary Android debug key for testing. It is not a production signing identity.
+            This release is signed with the dedicated persistent TeamToPhone signing identity managed by the central signing service.
