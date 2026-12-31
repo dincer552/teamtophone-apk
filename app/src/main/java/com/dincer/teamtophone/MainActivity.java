@@ -85,6 +85,10 @@ public final class MainActivity extends Activity implements RelayClient.Listener
                 14, 0xFF444B5A, false);
         inviteInput = new EditText(this);
         inviteInput.setHint("TTP1|wss://...|hostId|pairId|pairSecret");
+        try {
+            String previous = config.loadInvite();
+            if (previous != null) inviteInput.setText(previous);
+        } catch (Exception ignored) { }
         inviteInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         inviteInput.setMinLines(4);
         inviteInput.setMaxLines(6);
@@ -145,7 +149,7 @@ public final class MainActivity extends Activity implements RelayClient.Listener
             String id = chat.optString("id", "");
             String name = chat.optString("title", "Sohbet");
             String preview = chat.optString("preview", "");
-            Button item = makeButton(name + (preview.isEmpty() ? "" : "\\n" + preview));
+            Button item = makeButton(name + (preview.isEmpty() ? "" : "\n" + preview));
             item.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
             item.setMinHeight(dp(64));
             content.addView(item, matchWrap());
@@ -190,7 +194,7 @@ public final class MainActivity extends Activity implements RelayClient.Listener
                 body.setBackgroundColor(message.optBoolean("me", false) ? 0xFFE5E9FF : 0xFFFFFFFF);
                 CharSequence safeText = android.os.Build.VERSION.SDK_INT >= 24
                         ? Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT) : Html.fromHtml(html);
-                body.setText(sender.isEmpty() ? safeText : sender + "\\n" + safeText);
+                body.setText(sender.isEmpty() ? safeText : sender + "\n" + safeText);
                 content.addView(body, matchWrap());
             }
         }
