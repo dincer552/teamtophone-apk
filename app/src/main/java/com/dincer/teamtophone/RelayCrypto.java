@@ -48,7 +48,7 @@ final class RelayCrypto {
         byte[] cipherText = aes.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
         String ivText = encodeBase64Url(iv);
         String dataText = encodeBase64Url(cipherText);
-        String macInput = "TTP1\\n" + pairId + "\\n" + deviceId + "\\n" + ivText + "\\n" + dataText;
+        String macInput = "TTP1\n" + pairId + "\n" + deviceId + "\n" + ivText + "\n" + dataText;
         String macText = encodeBase64Url(hmacSha256(keys[1], macInput.getBytes(StandardCharsets.UTF_8)));
         JSONObject envelope = new JSONObject();
         envelope.put("v", 1);
@@ -72,7 +72,7 @@ final class RelayCrypto {
         byte[] secret = decodeBase64Url(pairSecret);
         if (secret.length != 32) throw new SecurityException("Invalid pair secret.");
         byte[][] keys = deriveKeys(secret, pairId, deviceId);
-        String macInput = "TTP1\\n" + pairId + "\\n" + deviceId + "\\n" + ivText + "\\n" + dataText;
+        String macInput = "TTP1\n" + pairId + "\n" + deviceId + "\n" + ivText + "\n" + dataText;
         byte[] expected = hmacSha256(keys[1], macInput.getBytes(StandardCharsets.UTF_8));
         byte[] actual = decodeBase64Url(macText);
         if (!MessageDigest.isEqual(expected, actual)) {
