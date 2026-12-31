@@ -6,8 +6,8 @@ android {
         applicationId "com.dincer.teamtophone"
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName "2.0.8"
+        versionCode 9
+        versionName "2.0.9"
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -17,9 +17,7 @@ android {
         debug { applicationIdSuffix ".debug"; versionNameSuffix "-debug" }
         release {
             minifyEnabled false
-            // Temporary CI signing lets the release APK be installed for testing.
-            // Replace with a private production keystore before public production distribution.
-            signingConfig signingConfigs.debug
+            // Release APK is signed by the central My App Store signing service in CI.
         }
     }
     testOptions { unitTests.returnDefaultValues = true }
