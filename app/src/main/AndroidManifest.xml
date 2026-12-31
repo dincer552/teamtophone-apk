@@ -7,6 +7,8 @@
     <application
         android:allowBackup="false"
         android:label="Teams Phone"
+        android:icon="@drawable/ic_teamtophone_launcher"
+        android:roundIcon="@drawable/ic_teamtophone_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
