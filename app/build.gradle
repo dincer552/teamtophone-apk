@@ -1,7 +1,7 @@
 plugins { id "com.android.application" }
 android {
     namespace "com.dincer.teamtophone"
-    compileSdk 36
+    compileSdk 37
     defaultConfig {
         applicationId "com.dincer.teamtophone"
         minSdk 26
