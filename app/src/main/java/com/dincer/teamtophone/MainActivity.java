@@ -1,6 +1,10 @@
 package com.dincer.teamtophone;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Html;
@@ -32,6 +36,9 @@ public final class MainActivity extends Activity implements RelayClient.Listener
         super.onCreate(savedInstanceState);
         config = new SecureConfig(this);
         buildBase();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7408);
+        }
         String saved = null;
         try { saved = config.loadInvite(); } catch (Exception ignored) { }
         if (saved == null || saved.isEmpty()) showSetup();
@@ -247,6 +254,36 @@ public final class MainActivity extends Activity implements RelayClient.Listener
     }
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }
+
+    @Override protected void onStart() {
+        super.onStart();
+        stopService(new Intent(this, MessageMonitorService.class));
+        if (relay == null) {
+            try {
+                String saved = config.loadInvite();
+                if (saved != null && !saved.isEmpty()) {
+                    startRelay(TeamInvite.parse(saved));
+                    showChatsPlaceholder();
+                }
+            } catch (Exception ignored) { }
+        }
+    }
+
+    @Override protected void onStop() {
+        if (relay != null) {
+            relay.close();
+            relay = null;
+        }
+        try {
+            String saved = config.loadInvite();
+            if (saved != null && !saved.isEmpty()) {
+                Intent service = new Intent(this, MessageMonitorService.class);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                else startService(service);
+            }
+        } catch (Exception ignored) { }
+        super.onStop();
+    }
 
     @Override protected void onDestroy() {
         if (relay != null) relay.close();
