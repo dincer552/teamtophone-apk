@@ -1,4 +1,4 @@
-name: TeamToPhone Android CI
+name: TeamToPhone Android CI and Release
 on:
   push:
     branches: ["main", "feature/relay-v1-android"]
@@ -17,13 +17,13 @@ on:
       - ".github/workflows/teamtophone-android.yml"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: teamtophone-android-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build-and-test:
-    name: Build and test Android Relay client
+    name: Build, test and package TeamToPhone
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -42,21 +42,41 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platforms;android-37.0 build-tools;37.0.0"
-      - name: Run unit tests and build debug APK
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
-      - name: Verify APK
+      - name: Run unit tests and build APKs
+        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease
+      - name: Verify release APK
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone.debug' versionCode='4' versionName='2.0.0-debug'"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='5' versionName='2.0.0'"
           sha256sum "$APK"
-      - name: Upload debug APK artifact
+          mkdir -p release
+          cp "$APK" release/TeamToPhone.apk
+      - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TeamToPhone-Android-Relay-v2-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: TeamToPhone-2.0.0
+          path: release/TeamToPhone.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+      - name: Publish GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0
+          name: TeamToPhone v2.0.0
+          target_commitish: ${{ github.sha }}
+          files: release/TeamToPhone.apk
+          make_latest: true
+          body: |
+            ## TeamToPhone v2.0.0
+
+            - Android Relay v1 client with secure WSS connection.
+            - TTP1 pairing invite support.
+            - Encrypted message envelopes and Android Keystore-protected pairing data.
+            - Reconnect handling and chat/message views.
+
+            Note: this CI release is signed with the temporary Android debug key for testing. It is not a production signing identity.
