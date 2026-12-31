@@ -51,14 +51,14 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='5' versionName='2.0.0'"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='6' versionName='2.0.6'"
           sha256sum "$APK"
           mkdir -p release
           cp "$APK" release/TeamToPhone.apk
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TeamToPhone-2.0.0
+          name: TeamToPhone-2.0.6
           path: release/TeamToPhone.apk
           if-no-files-found: error
           retention-days: 30
@@ -73,8 +73,7 @@ jobs:
           make_latest: true
           body: |
             ## TeamToPhone v2.0.6
-
-Version-Code: 6
+            Version-Code: 6
 
             - Android Relay v1 client with secure WSS connection.
             - TTP1 pairing invite support.
