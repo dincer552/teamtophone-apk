@@ -4,19 +4,36 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TeamInviteTest {
-    @Test public void parsesHostPairInvite() {
+    private static final String SECRET =
+            "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    private static final String PAIR_ID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    @Test public void migratesLegacyPublicIpInviteWithoutChangingPairingIdentity() {
         TeamInvite invite = TeamInvite.parse(
-                "TTP1|wss://35.208.151.239.nip.io|host-id|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|" +
-                "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
-        assertEquals("wss://35.208.151.239.nip.io", invite.relayBaseUrl);
+                "TTP1|wss://35.208.151.239.nip.io|host-id|" + PAIR_ID + "|" + SECRET);
+        assertEquals("wss://teamtophone-relay.dinceryuksek.com", invite.relayBaseUrl);
         assertEquals("host-id", invite.hostId);
-        assertEquals("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", invite.pairId);
-        assertEquals("wss://35.208.151.239.nip.io/v1/device", invite.deviceEndpoint());
+        assertEquals(PAIR_ID, invite.pairId);
+        assertEquals(SECRET, invite.pairSecret);
+        assertEquals("wss://teamtophone-relay.dinceryuksek.com/v1/device", invite.deviceEndpoint());
+        assertTrue(invite.toInviteString().startsWith(
+                "TTP1|wss://teamtophone-relay.dinceryuksek.com|host-id|"));
+    }
+
+    @Test public void parsesCurrentCloudflareTunnelInvite() {
+        TeamInvite invite = TeamInvite.parse(
+                "TTP1|wss://teamtophone-relay.dinceryuksek.com|host-id|" + PAIR_ID + "|" + SECRET);
+        assertEquals("wss://teamtophone-relay.dinceryuksek.com", invite.relayBaseUrl);
+    }
+
+    @Test public void leavesCustomWssRelayUntouched() {
+        TeamInvite invite = TeamInvite.parse(
+                "TTP1|wss://relay.example.net|host-id|" + PAIR_ID + "|" + SECRET);
+        assertEquals("wss://relay.example.net", invite.relayBaseUrl);
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void rejectsPlainHttpInvite() {
-        TeamInvite.parse("TTP1|http://example.com|host-id|aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|" +
-                "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdH8");
+        TeamInvite.parse("TTP1|http://example.com|host-id|" + PAIR_ID + "|" + SECRET);
     }
 }
