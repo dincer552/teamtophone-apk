@@ -41,6 +41,8 @@ public final class MessageMonitorService extends Service implements RelayClient.
                 return START_NOT_STICKY;
             }
             TeamInvite invite = TeamInvite.parse(raw);
+            String canonicalInvite = invite.toInviteString();
+            if (!canonicalInvite.equals(raw)) config.saveInvite(canonicalInvite);
             if (relay != null) relay.close();
             relay = new RelayClient(invite, config.getOrCreateDeviceId(), this);
             relay.connect();
