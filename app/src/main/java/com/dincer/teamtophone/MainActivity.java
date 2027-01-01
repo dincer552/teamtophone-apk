@@ -265,7 +265,10 @@ public final class MainActivity extends Activity implements RelayClient.Listener
             try {
                 String saved = config.loadInvite();
                 if (saved != null && !saved.isEmpty()) {
-                    startRelay(TeamInvite.parse(saved));
+                    TeamInvite invite = TeamInvite.parse(saved);
+                    String canonicalInvite = invite.toInviteString();
+                    if (!canonicalInvite.equals(saved)) config.saveInvite(canonicalInvite);
+                    startRelay(invite);
                     showChatsPlaceholder();
                 }
             } catch (Exception ignored) { }
