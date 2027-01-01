@@ -53,6 +53,7 @@ jobs:
           "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='10' versionName='2.1.0'"
           echo "UNSIGNED_APK=$APK" >> "$GITHUB_ENV"
       - name: Validate central signing service
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
         run: |
@@ -62,6 +63,7 @@ jobs:
           grep -q '"oidc":true' "$RUNNER_TEMP/signer-health.json"
       - name: Obtain short-lived GitHub OIDC token
         id: oidc
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
         run: |
@@ -72,6 +74,7 @@ jobs:
           echo "::add-mask::$TOKEN"
           echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
       - name: Bootstrap dedicated TeamToPhone signing identity
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           SIGNING_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
           APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
@@ -82,6 +85,7 @@ jobs:
             -F "key_id=teamtophone" \
             -F "package_name=com.dincer.teamtophone"
       - name: Sign TeamToPhone APK with permanent central key
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           SIGNING_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
           APK_SIGNING_SERVICE_URL: https://signer.dinceryuksek.com
@@ -99,6 +103,7 @@ jobs:
           mkdir -p release
           cp "$RUNNER_TEMP/TeamToPhone-signed.apk" release/TeamToPhone.apk
       - name: Upload release APK artifact
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: TeamToPhone-2.1.0
