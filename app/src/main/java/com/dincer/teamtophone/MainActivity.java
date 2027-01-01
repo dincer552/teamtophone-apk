@@ -44,7 +44,10 @@ public final class MainActivity extends Activity implements RelayClient.Listener
         if (saved == null || saved.isEmpty()) showSetup();
         else {
             try {
-                startRelay(TeamInvite.parse(saved));
+                TeamInvite invite = TeamInvite.parse(saved);
+                String canonicalInvite = invite.toInviteString();
+                if (!canonicalInvite.equals(saved)) config.saveInvite(canonicalInvite);
+                startRelay(invite);
                 showChatsPlaceholder();
             } catch (Exception ex) {
                 showSetup();
@@ -110,7 +113,7 @@ public final class MainActivity extends Activity implements RelayClient.Listener
             String raw = inviteInput.getText().toString().trim();
             try {
                 TeamInvite invite = TeamInvite.parse(raw);
-                config.saveInvite(raw);
+                config.saveInvite(invite.toInviteString());
                 startRelay(invite);
                 showChatsPlaceholder();
             } catch (Exception ex) {
