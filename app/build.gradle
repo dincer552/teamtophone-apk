@@ -1,4 +1,8 @@
 plugins { id "com.android.application" }
+
+def appVersionCode = (project.findProperty("appVersionCode") ?: "10").toString().toInteger()
+def appVersionName = (project.findProperty("appVersionName") ?: "2.1.0").toString()
+
 android {
     namespace "com.dincer.teamtophone"
     compileSdk 37
@@ -6,8 +10,8 @@ android {
         applicationId "com.dincer.teamtophone"
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName "2.1.0"
+        versionCode appVersionCode
+        versionName appVersionName
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
