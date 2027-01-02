@@ -102,7 +102,7 @@ jobs:
             -o "$RUNNER_TEMP/TeamToPhone-signed.apk"
           test -s "$RUNNER_TEMP/TeamToPhone-signed.apk"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$RUNNER_TEMP/TeamToPhone-signed.apk"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RUNNER_TEMP/TeamToPhone-signed.apk" | grep -F "package: name='com.dincer.teamtophone' versionCode='10' versionName='2.1.0'"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$RUNNER_TEMP/TeamToPhone-signed.apk" | grep -F "package: name='com.dincer.teamtophone' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           sha256sum "$RUNNER_TEMP/TeamToPhone-signed.apk"
           mkdir -p release
           cp "$RUNNER_TEMP/TeamToPhone-signed.apk" release/TeamToPhone.apk
