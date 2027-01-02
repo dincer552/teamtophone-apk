@@ -27,6 +27,10 @@ jobs:
     name: Build, test and package TeamToPhone
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      # Keep versionCode monotonic from the published v2.1.0 (10) baseline.
+      APP_VERSION_CODE: ${{ github.run_number + 10 }}
+      APP_VERSION_NAME: 2.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 17
@@ -44,13 +48,13 @@ jobs:
         with:
           packages: "platforms;android-37.0 build-tools;37.0.0"
       - name: Run unit tests and build APKs
-        run: gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug assembleRelease
+        run: gradle --no-daemon --stacktrace -PappVersionCode="$APP_VERSION_CODE" -PappVersionName="$APP_VERSION_NAME" testDebugUnitTest assembleDebug assembleRelease
       - name: Verify unsigned release APK
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='10' versionName='2.1.0'"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.dincer.teamtophone' versionCode='$APP_VERSION_CODE' versionName='$APP_VERSION_NAME'"
           echo "UNSIGNED_APK=$APK" >> "$GITHUB_ENV"
       - name: Validate central signing service
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -106,7 +110,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
-          name: TeamToPhone-2.1.0
+          name: TeamToPhone-${{ env.APP_VERSION_NAME }}
           path: release/TeamToPhone.apk
           if-no-files-found: error
           retention-days: 30
@@ -114,14 +118,15 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0
-          name: TeamToPhone v2.1.0
+          tag_name: v${{ env.APP_VERSION_NAME }}
+          name: TeamToPhone v${{ env.APP_VERSION_NAME }}
           target_commitish: ${{ github.sha }}
           files: release/TeamToPhone.apk
           make_latest: true
           body: |
-            ## TeamToPhone v2.1.0
-            Version-Code: 10
+            ## TeamToPhone v${{ env.APP_VERSION_NAME }}
+            Version-Code: ${{ env.APP_VERSION_CODE }}
+            Package: com.dincer.teamtophone
 
             - Android Relay v1 client using the Cloudflare Tunnel hostname without a VM public IPv4.
             - TTP1 pairing invite support.
